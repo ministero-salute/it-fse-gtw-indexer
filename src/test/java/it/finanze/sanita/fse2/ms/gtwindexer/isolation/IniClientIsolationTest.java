@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.*;
@@ -73,6 +74,38 @@ class IniClientIsolationTest {
         ArgumentCaptor<HttpEntity<?>> entity = ArgumentCaptor.forClass(HttpEntity.class);
         verify(rest).exchange(eq(endpoint), eq(method), entity.capture(), eq(IniTraceResponseDTO.class));
         assertSame(body, entity.getValue().getBody());
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"true,v2", "false,v1", "null,v1"}, nullValues = "null")
+    void updateRetryRoutesApiVersion(Boolean callUpdateV2, String version) {
+        String endpoint = "http://ini.invalid/" + version + "/ini-update";
+        when(rest.exchange(eq(endpoint), eq(HttpMethod.PUT), any(HttpEntity.class), eq(IniTraceResponseDTO.class)))
+                .thenReturn(ResponseEntity.ok(response));
+        IniMetadataUpdateReqDTO body = new IniMetadataUpdateReqDTO("document", null);
+        body.setCallUpdateV2(callUpdateV2);
+        assertSame(response, client.sendUpdateData(body));
+        verify(rest).exchange(eq(endpoint), eq(HttpMethod.PUT), any(HttpEntity.class), eq(IniTraceResponseDTO.class));
+    }
+
+    @Test
+    void legacyUpdateRetryMessageWithoutFlagStaysOnV1() {
+        IniMetadataUpdateReqDTO legacy = new com.google.gson.Gson()
+                .fromJson("{\"marshallData\":\"document\",\"token\":{\"iss\":\"issuer\"}}", IniMetadataUpdateReqDTO.class);
+        when(rest.exchange(eq("http://ini.invalid/v1/ini-update"), eq(HttpMethod.PUT), any(HttpEntity.class), eq(IniTraceResponseDTO.class)))
+                .thenReturn(ResponseEntity.ok(response));
+        assertSame(response, client.sendUpdateData(legacy));
+        assertEquals("issuer", legacy.getToken().getIss());
+    }
+
+    @Test
+    void dispatcherUpdateRetryMessageIsReadWithItsFlag() {
+        IniMetadataUpdateReqDTO message = new com.google.gson.Gson().fromJson(
+                "{\"marshallData\":\"document\",\"token\":{\"iss\":\"issuer\"},\"documentType\":\"Referto\",\"workflow_instance_id\":\"wif\","
+                        + "\"administrative_request\":[\"SSN\"],\"author_institution\":\"inst\",\"callUpdateV2\":true}",
+                IniMetadataUpdateReqDTO.class);
+        assertEquals(Boolean.TRUE, message.getCallUpdateV2());
+        assertEquals("document", message.getMarshallData());
     }
 
     @ParameterizedTest
