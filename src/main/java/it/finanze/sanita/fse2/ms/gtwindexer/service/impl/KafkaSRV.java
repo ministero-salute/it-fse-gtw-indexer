@@ -105,6 +105,11 @@ public class KafkaSRV extends KafkaAbstractSRV implements IKafkaSRV {
 	@Override
 	public void sendStatusMessage( String workflowInstanceId, EventTypeEnum eventType,
 			 EventStatusEnum eventStatus, String message) {
+		sendStatusMessage(workflowInstanceId, eventType, eventStatus, message, null);
+	}
+
+	private void sendStatusMessage(String workflowInstanceId, EventTypeEnum eventType,
+			EventStatusEnum eventStatus, String message, Boolean mockUar) {
 		try {
 			KafkaStatusManagerDTO statusManagerMessage = KafkaStatusManagerDTO.builder().
 					eventType(eventType).
@@ -112,6 +117,7 @@ public class KafkaSRV extends KafkaAbstractSRV implements IKafkaSRV {
 					eventStatus(eventStatus).
 					message(message).
 					microserviceName(msName).
+					mockUar(Boolean.TRUE.equals(mockUar) ? Boolean.TRUE : null).
 					build();
 			String json = toJSONJackson(statusManagerMessage);
 			sendMessage(topics.getStatusManagerTopic(), workflowInstanceId, json);
@@ -209,7 +215,7 @@ public class KafkaSRV extends KafkaAbstractSRV implements IKafkaSRV {
 				IniTraceResponseDTO res = cb.request(req);
 				// Everything has been resolved
 				if (Boolean.TRUE.equals(res.getEsito())) {
-					sendStatusMessage(wif, SEND_TO_INI, SUCCESS, res.getMessage());
+					sendStatusMessage(wif, SEND_TO_INI, SUCCESS, res.getMessage(), res.getMockEds());
 				} else if (res.getMessage() != null && res.getMessage().contains("CRF1")) {
 					throw new TransientTimeoutIniException(res.getMessage());
 				} else {

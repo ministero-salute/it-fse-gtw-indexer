@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -114,6 +115,20 @@ class KafkaServiceIsolationTest {
             assertEquals("record-key", messages.get(0).key());
         }
         assertStatus(messages.getLast(), "workflow", SUCCESS, "SEND_TO_INI");
+        assertMockUarMarker(messages.getLast(), mockEds);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(booleans = {false, true})
+    void successfulIniRetryEmitsMockMarkerOnlyWhenTrue(Boolean mockUar) throws Exception {
+        var response = response(true, "updated");
+        response.setMockEds(mockUar);
+        when(ini.sendUpdateData(any())).thenReturn(response);
+
+        service.retryUpdateListener(record("{}"), 1);
+
+        assertMockUarMarker(messages().getFirst(), mockUar);
     }
 
     @ParameterizedTest
@@ -243,6 +258,7 @@ class KafkaServiceIsolationTest {
             assertEquals(record.value(), messages.getFirst().value());
         }
         assertStatus(messages.getLast(), "workflow", SUCCESS, "SEND_TO_INI");
+        assertMockUarMarker(messages.getLast(), mockEds);
     }
 
     @ParameterizedTest
@@ -358,6 +374,15 @@ class KafkaServiceIsolationTest {
         ArgumentCaptor<ProducerRecord<String, String>> captor = ArgumentCaptor.forClass((Class) ProducerRecord.class);
         verify(producer, atLeastOnce()).send(captor.capture());
         return captor.getAllValues();
+    }
+
+    private void assertMockUarMarker(ProducerRecord<String, String> message, Boolean mocked) throws Exception {
+        var json = new ObjectMapper().readTree(message.value());
+        if (Boolean.TRUE.equals(mocked)) {
+            assertTrue(json.get("mockUar").booleanValue());
+        } else {
+            assertFalse(json.has("mockUar"));
+        }
     }
 
     private void assertStatus(ProducerRecord<String, String> message, String workflow,

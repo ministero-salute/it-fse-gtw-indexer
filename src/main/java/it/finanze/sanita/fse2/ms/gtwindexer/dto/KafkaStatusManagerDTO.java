@@ -31,5 +31,7 @@ public class KafkaStatusManagerDTO {
 	private String message;
 	
 	private String microserviceName;
+
+	/** True only when UAR is mocked; omitted otherwise. */
+	private Boolean mockUar;
 }
- 
