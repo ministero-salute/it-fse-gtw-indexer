@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Properties;
 
 import org.apache.kafka.clients.admin.AdminClient;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,14 +17,17 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.mock.env.MockEnvironment;
 
 import it.finanze.sanita.fse2.ms.gtwindexer.config.Constants;
 import it.finanze.sanita.fse2.ms.gtwindexer.config.kafka.*;
 import it.finanze.sanita.fse2.ms.gtwindexer.config.kafka.oauth2.CustomAuthenticateCallbackHandler;
 import it.finanze.sanita.fse2.ms.gtwindexer.exceptions.BlockingIniException;
+import it.finanze.sanita.fse2.ms.gtwindexer.service.impl.KafkaSRV;
 import it.finanze.sanita.fse2.ms.gtwindexer.utility.ProfileUtility;
 
 @Tag("ISOLATION")
@@ -136,6 +140,19 @@ class KafkaConfigurationIsolationTest {
     void emptyTruststorePasswordIsOmittedForConsumer() {
         consumer.setTrustorePassword(new char[0]);
         assertFalse(consumers.consumerConfigs().containsKey("ssl.truststore.password"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"retryDeleteListener", "retryUpdateListener"})
+    void retryListenersUseSharedConfigurableGroupWithCommonFallback(String method)
+            throws Exception {
+        var listener = KafkaSRV.class.getMethod(method, ConsumerRecord.class, int.class)
+                .getAnnotation(KafkaListener.class);
+        var environment = new MockEnvironment().withProperty("kafka.consumer.group-id-common", "common-group");
+        assertEquals("common-group", environment.resolveRequiredPlaceholders(listener.groupId()));
+
+        environment.setProperty("kafka.consumer.group-id.retry", "dedicated-group");
+        assertEquals("dedicated-group", environment.resolveRequiredPlaceholders(listener.groupId()));
     }
 
     @Test
