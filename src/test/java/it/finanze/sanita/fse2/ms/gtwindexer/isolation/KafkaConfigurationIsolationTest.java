@@ -55,6 +55,8 @@ class KafkaConfigurationIsolationTest {
         consumer.setIsolationLevel("read_committed");
         consumer.setAutoCommit("false");
         consumer.setAutoOffsetReset("earliest");
+        consumer.setMaxPollRecords(100);
+        consumer.setMaxPollIntervalMs(600000);
         consumer.setRetryIntervalMs(0);
         consumer.setNRetry(0);
         consumer.setDeadLetterExceptions(List.of(BlockingIniException.class.getName()));
@@ -122,6 +124,8 @@ class KafkaConfigurationIsolationTest {
         assertEquals("read_committed", config.get("isolation.level"));
         assertEquals("false", config.get("enable.auto.commit"));
         assertEquals("earliest", config.get("auto.offset.reset"));
+        assertEquals(100, config.get("max.poll.records"));
+        assertEquals(600000, config.get("max.poll.interval.ms"));
         assertEquals(StringDeserializer.class.getName(), config.get("key.deserializer"));
         assertEquals(StringDeserializer.class.getName(), config.get("value.deserializer"));
         assertSecurity(config, secured);

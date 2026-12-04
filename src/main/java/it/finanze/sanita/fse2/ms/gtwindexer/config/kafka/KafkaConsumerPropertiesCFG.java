@@ -74,6 +74,18 @@ public class KafkaConsumerPropertiesCFG {
 	private String autoOffsetReset;
 
 	/**
+	 * Maximum number of records returned by a poll.
+	 */
+	@Value("${kafka.consumer.max-poll-records:500}")
+	private Integer maxPollRecords;
+
+	/**
+	 * Maximum interval between polls, in milliseconds.
+	 */
+	@Value("${kafka.consumer.max-poll-interval-ms:300000}")
+	private Integer maxPollIntervalMs;
+
+	/**
 	 * Eccezioni per dead letter.
 	 */
 	@Value("#{${kafka.consumer.dead-letter-exc}}")
