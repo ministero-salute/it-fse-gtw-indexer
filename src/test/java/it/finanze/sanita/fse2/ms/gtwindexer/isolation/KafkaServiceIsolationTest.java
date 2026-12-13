@@ -178,6 +178,21 @@ class KafkaServiceIsolationTest {
                 message.startsWith("CRF1") ? NON_BLOCKING_ERROR : BLOCKING_ERROR, "SEND_TO_INI");
     }
 
+    /**
+     * ini-client marks an update that could not reach INI (network error) with TRANSPORT_ERROR: like CRF1 it is
+     * transient and goes through the retry back-off; any other rejection stays blocking.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"TRANSPORT_ERROR: UnknownHostException", "CRF1 timeout", "XDSRegistryError rejected"})
+    void retryUpdateClassifiesUnsuccessfulResponses(String message) throws Exception {
+        when(ini.sendUpdateData(any())).thenReturn(response(false, message));
+        boolean transientError = message.startsWith("TRANSPORT_ERROR") || message.startsWith("CRF1");
+        Class<? extends RuntimeException> expected = transientError
+                ? TransientTimeoutIniException.class : BlockingIniException.class;
+        assertThrows(expected, () -> service.retryUpdateListener(record("{}"), 1));
+        assertStatus(messages().getFirst(), "record-key", transientError ? NON_BLOCKING_ERROR : BLOCKING_ERROR, "SEND_TO_INI");
+    }
+
     @Test
     void nullFailureMessageIsReportedAsBlocking() throws Exception {
         when(ini.delete(any())).thenReturn(response(false, null));
