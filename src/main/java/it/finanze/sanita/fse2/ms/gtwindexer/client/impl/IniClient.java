@@ -113,7 +113,9 @@ public class IniClient implements IIniClient {
 		try {
 			HttpEntity<Object> entity = new HttpEntity<>(iniReq, null);
 
-			final String endpoint = msUrlCFG.getIniClientHost() + "/v1/ini-update";
+			// ITI-57 updates are retried on v2; ITI-42 and messages without the flag stay on v1
+			final String apiVersion = Boolean.TRUE.equals(iniReq.getCallUpdateV2()) ? "v2" : "v1";
+			final String endpoint = msUrlCFG.getIniClientHost() + "/" + apiVersion + "/ini-update";
 			ResponseEntity<IniTraceResponseDTO> restExchange = restTemplate.exchange(endpoint, HttpMethod.PUT, entity, IniTraceResponseDTO.class);
 			out = restExchange.getBody();
 		} catch (ResourceAccessException rax) {
