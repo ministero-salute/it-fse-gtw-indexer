@@ -62,6 +62,16 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class KafkaSRV extends KafkaAbstractSRV implements IKafkaSRV {
 
+	/**
+	 * INI error code returned when INI could not communicate with the RDA: transient, worth a retry.
+	 */
+	private static final String CRF1_CODE = "CRF1";
+
+	/**
+	 * Marker set by ini-client when an update could not reach INI because of a network error: transient.
+	 */
+	private static final String TRANSPORT_ERROR_MARKER = "TRANSPORT_ERROR";
+
 	@Autowired
 	private IIniClient iniClient;
 
@@ -216,7 +226,7 @@ public class KafkaSRV extends KafkaAbstractSRV implements IKafkaSRV {
 				// Everything has been resolved
 				if (Boolean.TRUE.equals(res.getEsito())) {
 					sendStatusMessage(wif, SEND_TO_INI, SUCCESS, res.getMessage(), res.getMockEds());
-				} else if (res.getMessage() != null && res.getMessage().contains("CRF1")) {
+				} else if (isTransientIniMessage(res.getMessage())) {
 					throw new TransientTimeoutIniException(res.getMessage());
 				} else {
 					throw new BlockingIniException(res.getMessage());
@@ -252,6 +262,13 @@ public class KafkaSRV extends KafkaAbstractSRV implements IKafkaSRV {
 			throw new BlockingIniException(ex.getMessage());
 		}
 
+	}
+
+	/**
+	 * A failed INI call is worth retrying when INI answered CRF1 or ini-client could not reach INI.
+	 */
+	private static boolean isTransientIniMessage(final String message) {
+		return message != null && (message.contains(CRF1_CODE) || message.contains(TRANSPORT_ERROR_MARKER));
 	}
 
 }
